@@ -7,12 +7,15 @@ import com.coptimize.openinventory.data.auth.GetSalesWithItemsInRange
 import com.coptimize.openinventory.data.model.Cart
 import com.coptimize.openinventory.data.model.Sale
 import com.coptimize.openinventory.data.model.SaleWithItems
+import com.coptimize.openinventory.data.model.SalePayload
 import com.coptimize.openinventory.data.model.parseAggregatedItems
 import com.coptimize.openinventory.data.model.toDomain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import java.util.UUID
 import javax.inject.Inject
 
@@ -55,14 +58,14 @@ class AuthSaleRepositoryImpl @Inject constructor(
             }
     }
 
-    override suspend fun recordSale(cart: Cart, customerId: String?, userId: String?): Result<String> {
+    override suspend fun recordSale(cart: Cart, customerId: String?, userId: String?, isFromSync: Boolean): Result<String> {
         requireNotNull(userId) { "User ID is required to record a sale in Auth mode" }
 
         return withContext(Dispatchers.IO) {
             try {
                 var newSaleId = ""
                 db.transaction {
-                    // Step 1: Validate stock (no change here)
+                    // Step 1: Validate stock
                     cart.items.forEach { cartItem ->
                         val productInDb = db.productQueries.selectById(cartItem.productId).executeAsOne()
                         if (productInDb.quantity < cartItem.quantity) {
@@ -70,7 +73,7 @@ class AuthSaleRepositoryImpl @Inject constructor(
                         }
                     }
 
-                    // Step 2: Insert the sale record using data from the Cart object
+                    // Step 2: Insert the sale record
                     db.saleQueries.insert(
                         customer_id = customerId?.toLong(),
                         subtotal = cart.subtotal,
@@ -82,7 +85,8 @@ class AuthSaleRepositoryImpl @Inject constructor(
                         user_id = userId,
                     )
                     newSaleId =  db.saleQueries.getLastCreatedId().executeAsOneOrNull()?:""
-                    // Step 3: Insert sale items and decrement stock (no change here)
+
+                    // Step 3: Insert sale items and decrement stock
                     cart.items.forEach { cartItem ->
                         db.saleItemQueries.insert(
                             sale_id = newSaleId.toLong(),
@@ -95,12 +99,17 @@ class AuthSaleRepositoryImpl @Inject constructor(
 
                     // Step 4: Handle saved cart status update
                     if (cart.savedCartId != null) {
-                        // Assuming you have a query named 'updateStatus' in your SavedCartQueries
                         db.savedCartQueries.updateStatus(
                             id = cart.savedCartId,
                             status = "completed",
                             userId=userId
                         )
+                    }
+
+                    // Step 5: Log Sync Action
+                    if (!isFromSync) {
+                        val payload = Json.encodeToString(SalePayload(cart, customerId))
+                        db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "RECORD_SALE", payload)
                     }
                 }
                 Result.success(newSaleId)

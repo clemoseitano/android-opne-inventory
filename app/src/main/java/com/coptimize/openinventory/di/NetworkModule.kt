@@ -25,7 +25,7 @@ object NetworkModule {
     @Singleton
     fun provideRetrofit(): Retrofit {
         return Retrofit.Builder()
-            .baseUrl("http://192.168.0.4:8000/api/") // Replace with your actual server URL
+            .baseUrl("http://192.168.0.6:8000/api/") // Replace with your actual server URL
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }

@@ -129,6 +129,7 @@ class ProductDiscoveryWorker @AssistedInject constructor(
         if (userValue.equals(aiValue, ignoreCase = true)) {
             return userValue
         }
+        if (userValue.contains(aiValue, ignoreCase = true)) return userValue
 
         // Prepend AI value with the user's original text
         return "$userValue [$aiValue]"
@@ -148,7 +149,17 @@ class ProductDiscoveryWorker @AssistedInject constructor(
         // Prepend AI value with the user's original text
         return "$userValue [$aiValue]"
     }
-
+    /**
+     * Specialized merge for Dates.
+     * Logic: If the current User/DB value is set (not null/blank), IGNORE the AI value.
+     * We cannot append/merge dates (e.g. "2023-01-01 [2023-02-02]") because it breaks date parsers.
+     */
+    private fun mergeDateString(userValue: String?, aiValue: String?): String? {
+        if (!userValue.isNullOrBlank()) {
+            return userValue
+        }
+        return aiValue
+    }
     companion object {
         const val KEY_TASK_ID = "task_id"
         const val KEY_PRODUCT_ID = "product_id"

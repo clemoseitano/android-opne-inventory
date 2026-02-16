@@ -14,15 +14,10 @@ interface SaleRepository {
 
     /**
      * Records a new sale as a single, atomic transaction.
-     * This involves:
-     * 1. Validating stock for all items in the cart.
-     * 2. Inserting a new record into the 'sales' table.
-     * 3. Inserting a record for each item into the 'sale_items' table.
-     * 4. Decrementing the stock for each product in the 'products' table.
      *
      * @return A Result wrapper containing the new Sale ID on success, or an Exception on failure.
      */
-    suspend fun recordSale(cart: Cart, customerId: String?, userId: String?): Result<String>
+    suspend fun recordSale(cart: Cart, customerId: String?, userId: String?, isFromSync: Boolean = false): Result<String>
 
     fun getSalesWithItemsInRange(startDate: String, endDate: String):Flow<List<SaleWithItems>>
 }

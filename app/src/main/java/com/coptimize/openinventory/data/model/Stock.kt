@@ -1,5 +1,8 @@
 package com.coptimize.openinventory.data.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Stock(
     val id: String,
     val productId: String,

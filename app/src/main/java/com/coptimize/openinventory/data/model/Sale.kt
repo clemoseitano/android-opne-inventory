@@ -2,7 +2,9 @@ package com.coptimize.openinventory.data.model
 
 import com.coptimize.openinventory.data.Sales
 import com.coptimize.openinventory.data.auth.Sales as AuthSales
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class Sale(
     val id: String,
     val customerId: String?,

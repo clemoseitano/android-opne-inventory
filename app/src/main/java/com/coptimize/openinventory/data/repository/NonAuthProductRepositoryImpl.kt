@@ -113,7 +113,7 @@ class NonAuthProductRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addProduct(product: Product): String {
+    override suspend fun addProduct(product: Product, isFromSync: Boolean): String {
         db.productQueries.insert(
             name = product.name,
             price = product.price,
@@ -130,7 +130,7 @@ class NonAuthProductRepositoryImpl @Inject constructor(
         return  db.productQueries.getLastCreatedId().executeAsOneOrNull()?:""
     }
 
-    override suspend fun addStock(stock: Stock) {
+    override suspend fun addStock(stock: Stock, isFromSync: Boolean) {
         db.stockQueries.insert(
             product_id = stock.productId.toLong(),
             supplier = stock.supplier,
@@ -143,7 +143,7 @@ class NonAuthProductRepositoryImpl @Inject constructor(
         )
     }
 
-    override suspend fun updateProductAndStock(product: Product, stock: Stock) {
+    override suspend fun updateProductAndStock(product: Product, stock: Stock, isFromSync: Boolean) {
         db.transaction {
             db.productQueries.update(
                 id = product.id,
@@ -172,7 +172,7 @@ class NonAuthProductRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun updateProduct(product: Product) {
+    override suspend fun updateProduct(product: Product, isFromSync: Boolean) {
         db.transaction {
             db.productQueries.update(
                 id = product.id,
@@ -191,12 +191,12 @@ class NonAuthProductRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun deleteProduct(productId: String, userId: String?) {
+    override suspend fun deleteProduct(productId: String, userId: String?, isFromSync: Boolean) {
         // userId is ignored in non-auth mode
         db.productQueries.softDelete(productId)
     }
 
-    override suspend fun restoreProduct(productId: String, userId: String?) {
+    override suspend fun restoreProduct(productId: String, userId: String?, isFromSync: Boolean) {
         db.productQueries.restore(productId)
     }
 }

@@ -1,0 +1,12 @@
+insertLog:
+INSERT INTO sync_log (id, action_type, payload)
+VALUES (:id, :action_type, :payload);
+
+getUnpushed:
+SELECT * FROM sync_log WHERE is_pushed = 0 ORDER BY created_at ASC;
+
+markAsPushed:
+UPDATE sync_log SET is_pushed = 1 WHERE id = :id;
+
+deleteSyncedBefore:
+DELETE FROM sync_log WHERE is_pushed = 1 AND created_at < :timestamp;

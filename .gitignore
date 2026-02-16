@@ -79,3 +79,4 @@ inventory.db*
 /.env/*
 /dist/*
 *.spec
+setup_code.py

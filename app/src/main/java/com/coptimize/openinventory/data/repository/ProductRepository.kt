@@ -14,15 +14,15 @@ interface ProductRepository {
 
     suspend fun getLastStockForProduct(productId: String): Stock?
 
-    suspend fun addProduct(product: Product): String
+    suspend fun addProduct(product: Product, isFromSync: Boolean = false): String
 
-    suspend fun addStock(stock: Stock)
+    suspend fun addStock(stock: Stock, isFromSync: Boolean = false)
 
-    suspend fun updateProductAndStock(product: Product, stock: Stock)
+    suspend fun updateProductAndStock(product: Product, stock: Stock, isFromSync: Boolean = false)
 
-    suspend fun updateProduct(product: Product)
+    suspend fun updateProduct(product: Product, isFromSync: Boolean = false)
 
-    suspend fun deleteProduct(productId: String, userId: String? = null) // userId is optional
+    suspend fun deleteProduct(productId: String, userId: String? = null, isFromSync: Boolean = false) // userId is optional
 
-    suspend fun restoreProduct(productId: String, userId: String? = null) // userId is optional
+    suspend fun restoreProduct(productId: String, userId: String? = null, isFromSync: Boolean = false) // userId is optional
 }

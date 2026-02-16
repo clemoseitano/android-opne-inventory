@@ -8,11 +8,16 @@ import com.coptimize.openinventory.data.auth.SelectDeleted
 import com.coptimize.openinventory.data.auth.Stocks
 import com.coptimize.openinventory.data.model.Product
 import com.coptimize.openinventory.data.model.Stock
+import com.coptimize.openinventory.data.model.ProductPayload
+import com.coptimize.openinventory.data.model.StockPayload
 import com.coptimize.openinventory.ui.formatAsDateForDatabaseQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+import java.util.UUID
 import javax.inject.Inject
 
 class AuthProductRepositoryImpl @Inject constructor(
@@ -116,26 +121,34 @@ class AuthProductRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addProduct(product: Product): String {
+    override suspend fun addProduct(product: Product, isFromSync: Boolean): String {
         requireNotNull(product.userId) { "User ID cannot be null in Auth mode" }
-        db.productQueries.insert(
-            name = product.name,
-            price = product.price,
-            quantity = product.quantity.toLong(),
-            category = product.category,
-            barcode = product.barcode,
-            manufacturer = product.manufacturer,
-            tax = product.tax,
-            tax_is_flat_rate = if (product.isTaxFlatRate) 1L else 0L,
-            image_path = product.imagePath,
-            section = product.section,
-            shelf = product.shelf,
-            user_id = product.userId
-        )
-        return  db.productQueries.getLastCreatedId().executeAsOneOrNull()?:""
+        return db.transactionWithResult {
+            db.productQueries.insert(
+                name = product.name,
+                price = product.price,
+                quantity = product.quantity.toLong(),
+                category = product.category,
+                barcode = product.barcode,
+                manufacturer = product.manufacturer,
+                tax = product.tax,
+                tax_is_flat_rate = if (product.isTaxFlatRate) 1L else 0L,
+                image_path = product.imagePath,
+                section = product.section,
+                shelf = product.shelf,
+                user_id = product.userId
+            )
+            val newId = db.productQueries.getLastCreatedId().executeAsOneOrNull() ?: ""
+            if (!isFromSync) {
+                val payload = Json.encodeToString(ProductPayload(product.copy(id = newId)))
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "UPSERT_PRODUCT", payload)
+            }
+            newId
+        }
     }
 
-    override suspend fun addStock(stock: Stock) {
+    override suspend fun addStock(stock: Stock, isFromSync: Boolean) {
+        db.transaction {
         db.stockQueries.insert(
             product_id = stock.productId.toLong(),
             supplier = stock.supplier,
@@ -147,9 +160,14 @@ class AuthProductRepositoryImpl @Inject constructor(
             quantity = stock.quantity.toLong(),
             user_id = stock.userId
         )
+            if (!isFromSync) {
+                val payload = Json.encodeToString(StockPayload(stock))
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "ADD_STOCK", payload)
+            }
+        }
     }
 
-    override suspend fun updateProductAndStock(product: Product, stock: Stock) {
+    override suspend fun updateProductAndStock(product: Product, stock: Stock, isFromSync: Boolean) {
         requireNotNull(product.userId) { "User ID cannot be null in Auth mode" }
         db.transaction {
             db.productQueries.update(
@@ -178,10 +196,16 @@ class AuthProductRepositoryImpl @Inject constructor(
                 quantity = stock.quantity.toLong(),
                 user_id = stock.userId
             )
+            if (!isFromSync) {
+                val pPayload = Json.encodeToString(ProductPayload(product))
+                val sPayload = Json.encodeToString(StockPayload(stock))
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "UPSERT_PRODUCT", pPayload)
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "ADD_STOCK", sPayload)
+            }
         }
     }
 
-    override suspend fun updateProduct(product: Product) {
+    override suspend fun updateProduct(product: Product, isFromSync: Boolean) {
         requireNotNull(product.userId) { "User ID cannot be null in Auth mode" }
         db.transaction {
             db.productQueries.update(
@@ -199,15 +223,29 @@ class AuthProductRepositoryImpl @Inject constructor(
                 shelf = product.shelf,
                 quantity_change = 0L
             )
+            if (!isFromSync) {
+                val payload = Json.encodeToString(ProductPayload(product))
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "UPSERT_PRODUCT", payload)
+            }
         }
     }
 
-    override suspend fun deleteProduct(productId: String, userId: String?) {
+    override suspend fun deleteProduct(productId: String, userId: String?, isFromSync: Boolean) {
         requireNotNull(userId) { "User ID is required for deletion in Auth mode" }
-        db.productQueries.softDelete(productId, userId)
+        db.transaction {
+            db.productQueries.softDelete(productId, userId)
+            if (!isFromSync) {
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "DELETE_PRODUCT", productId)
+            }
+        }
     }
 
-    override suspend fun restoreProduct(productId: String, userId: String?) {
-        db.productQueries.restore(userId=userId, productId=productId)
+    override suspend fun restoreProduct(productId: String, userId: String?, isFromSync: Boolean) {
+        db.transaction {
+            db.productQueries.restore(userId=userId, productId=productId)
+            if (!isFromSync) {
+                db.syncLogQueries.insertLog(UUID.randomUUID().toString(), "RESTORE_PRODUCT", productId)
+            }
+        }
     }
 }

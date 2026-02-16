@@ -8,7 +8,7 @@ import javax.inject.Inject
 class NonAuthCustomerRepositoryImpl @Inject constructor(
     private val db: NonAuthDb
 ) : CustomerRepository {
-    override suspend fun addCustomer(name: String?, contact: String?, paymentMethod: String?): String {
+    override suspend fun addCustomer(name: String?, contact: String?, paymentMethod: String?, isFromSync: Boolean): String {
         return withContext(Dispatchers.IO) {
             db.customerQueries.insert(
                 name = name,
@@ -24,7 +24,8 @@ class NonAuthCustomerRepositoryImpl @Inject constructor(
         customerName: String?,
         customerContact: String?,
         paymentMethod: String?,
-        customerId: String
+        customerId: String,
+        isFromSync: Boolean
     ) {
         return withContext(Dispatchers.IO) {
             db.customerQueries.update(

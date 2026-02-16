@@ -1,6 +1,9 @@
 package com.coptimize.openinventory.data.model
 
+import kotlinx.serialization.Serializable
+
 // This is the one and only "Product" class your UI and ViewModels will ever see.
+@Serializable
 data class Product(
     val id: String,
     val name: String,

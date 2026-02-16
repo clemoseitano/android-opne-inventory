@@ -56,7 +56,7 @@ class NonAuthSaleRepositoryImpl @Inject constructor(
             }
     }
 
-    override suspend fun recordSale(cart: Cart, customerId: String?, userId: String?): Result<String> {
+    override suspend fun recordSale(cart: Cart, customerId: String?, userId: String?, isFromSync: Boolean): Result<String> {
         return withContext(Dispatchers.IO) {
             try {
                 var newSaleId = ""
